@@ -2,22 +2,24 @@
 
 > 中文 | [English](./SSH-LOGIN-KEYS.en.md)
 
-操作者可以在个人中心登记自己的 SSH 公钥，之后用私钥直接登录 2222 原生入口，不再输入平台密码。这一入口补上了 [SSH 私钥凭据](./SSHKEYS.md) 明确排除的「操作者个人公钥登录」，两者互不影响：那里的私钥由平台保管、用于连目标资产；这里的公钥属于操作者、只用于登录跳板机本身。
+操作者可以在个人中心登记自己的 SSH 公钥，之后用私钥直接登录 22222 原生入口，不再输入平台密码。这一入口补上了 [SSH 私钥凭据](./SSHKEYS.md) 明确排除的「操作者个人公钥登录」，两者互不影响：那里的私钥由平台保管、用于连目标资产；这里的公钥属于操作者、只用于登录跳板机本身。
 
 ## 客户端用法
 
 ```sh
 # 直接登录到主机/资产选择菜单
-ssh -i ~/.ssh/id_ed25519 operator@bastion.example.com -p 2222
+ssh -i ~/.ssh/id_ed25519 operator@bastion.example.com -p 22222
 
 # 用户名里带账号 ID 时，登录后直接进入该资产
-ssh -i ~/.ssh/id_ed25519 'operator#<account-id>'@bastion.example.com -p 2222
+ssh -i ~/.ssh/id_ed25519 'operator#<account-id>'@bastion.example.com -p 22222
 
 # 多组织部署可附加组织标识
-ssh -i ~/.ssh/id_ed25519 'operator%<organization-id>'@bastion.example.com -p 2222
+ssh -i ~/.ssh/id_ed25519 'operator%<organization-id>'@bastion.example.com -p 22222
 ```
 
 公钥登录只改变第一段身份认证。登录成功后的资产搜索、授权校验、复核、审计、文件传输和监控与密码登录完全一致。
+
+监听端口由 `JMS_SSH_ADDR` 决定（没有代码默认值）。示例统一写 22222：2222 是 Gitea SSH 组件的习惯端口，共用一台机器时会互相抢占。资产登记成功后平台会自动给管理员补 `connect`/`sftp`/`view` 授权（`system:auto-grant`，幂等），所以新记录一台机器即可用它执行命令，不需要再手工建授权。
 
 ## 登记与撤销
 

@@ -8,7 +8,7 @@ An independent mini SSH bastion for small and medium businesses: **standalone, f
 
 ## Core capabilities
 
-- **SSH operations:** host/multiple-account inventory, groups/search, Web SSH, native SSH/SFTP on 2222, platform-identity CLI/Agent CLI and pinned host keys. Operators need not obtain target passwords.
+- **SSH operations:** host/multiple-account inventory, groups/search, Web SSH, native SSH/SFTP on a configurable port (22222 shown), platform-identity CLI/Agent CLI and pinned host keys. Operators need not obtain target passwords.
 - **Security:** user/role/asset grants, live revocation, recordings and command/file audit, sensitive-argument redaction, command denial/review and controlled directory rules.
 - **Host status:** CPU, memory, disk, network, availability, necessary history and alerts.
 - **Account maintenance:** seven-day SSH password/key rotation, connection checks, per-item retry/recovery; native agents and remote tools installed when needed.

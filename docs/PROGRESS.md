@@ -12,6 +12,12 @@
 
 部署注意：该 LaunchAgent 属于 `user/$UID` 域，`launchctl bootstrap gui/$UID` 会返回 5/EIO；应 `bootout`/`bootstrap user/$UID`。另注意 2222 与 Gitea 的 SSH 组件争用同一端口，跳板机启动慢时会被对方抢占。
 
+### 端口迁移与登记即授权（v0.8.1）
+
+监听端口从 2222 迁到 22222，彻底让开 Gitea 的 SSH 组件：改 `runtime.json` 与 LaunchAgent plist 的 `JMS_SSH_ADDR` 两处（安装器以 `runtime.json` 为准，只改 plist 会在下次升级被覆盖），`bootout`/`bootstrap user/$UID` 后 22222 由 `jms233-server` 监听、2222 空出，回读健康 `v0.8.0` 正常。端口只由 `JMS_SSH_ADDR` 决定，代码无默认值，`scripts/macos_single.py` 仍拒绝自动迁移端口（需显式迁移，或安装前设 `JMS_SSH_PORT`）。
+
+新增「登记即授权」：`POST/PUT /api/v1/assets` 成功后，为每个管理员身份在该资产的每个 SSH 账号上自动补 `connect`/`sftp`/`view` 授权（`system:auto-grant` 写入审计，幂等，子资产跳过）。这样记录一台主机后即可用个人私钥 `ssh -p 22222 'admin#asset-<id>'@bastion` 直接执行命令，不需要再手工建授权。
+
 2026-10-26 [运行日志与便捷运维](./RUNTIME-LOGS.md) 已随 v0.5.0 单次上线：本批实现及验收 **6/6**；完整前端补验 73/73，后端/race/集成/Docker 通过。BuildWorld #11 / 1127 6/6 阶段、83.35 秒。真实登录、Web/原生 SSH、文件、监控、旧日志与业务数据保留通过，测试残留已清理。原 mini 清单保持 12/12。
 
 2026-10-23 [Web 全面改版](./WEB-REDESIGN.md) 已随 v0.4.0 上线：本批实现与验收 10/10，剩余 0 项。完整 CI 6/6、生产浏览器 72/72；BuildWorld 1078 / #10 只激活一次，登录、真实 Web/原生 SSH、文件往返、监控与原数据保留通过。独立部署仓库为 `poke-game/deploy-jumpserver233`，使用 `Jenkinsfile_mac_single`，升级自动收尾连接。历史验收记录保留如下。

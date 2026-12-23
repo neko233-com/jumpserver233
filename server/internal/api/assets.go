@@ -105,6 +105,7 @@ func registerAssetRoutes(mux *http.ServeMux, service *coreassets.Service, adminT
 			writeAssetError(w, err)
 			return
 		}
+		grantAssetToAdministrators(grants, identities, service, asset)
 		writeJSON(w, http.StatusCreated, coreassets.ListItem{Asset: asset, Monitor: coreassets.MonitorStatus{State: "unknown"}})
 	}))
 	mux.Handle("PUT /api/v1/assets/{assetID}", protect(func(w http.ResponseWriter, r *http.Request) {
@@ -139,6 +140,7 @@ func registerAssetRoutes(mux *http.ServeMux, service *coreassets.Service, adminT
 			writeAssetError(w, err)
 			return
 		}
+		grantAssetToAdministrators(grants, identities, service, asset)
 		for _, item := range service.List() {
 			if item.ID == asset.ID {
 				writeJSON(w, http.StatusOK, item)

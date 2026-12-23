@@ -12,6 +12,12 @@ Deployed: cross-compiled the `darwin/arm64` artifact, verified it on the Mac on 
 
 Deployment notes: this LaunchAgent lives in the `user/$UID` domain; `launchctl bootstrap gui/$UID` returns 5/EIO, so `bootout` and `bootstrap` must target `user/$UID`. Port 2222 is also contested by the Gitea SSH component, which can win it when the bastion starts slowly.
 
+### Port move and grant-on-registration (v0.8.1)
+
+The listener moved from 2222 to 22222 so Gitea's SSH component owns its usual port: both `runtime.json` and the LaunchAgent plist `JMS_SSH_ADDR` were updated (the installer treats `runtime.json` as authoritative, so editing only the plist is undone at the next upgrade), then `bootout`/`bootstrap user/$UID`. Port 22222 is served by `jms233-server`, 2222 is free, and health still answers `v0.8.0`. The port comes only from `JMS_SSH_ADDR` (no code default), and `scripts/macos_single.py` still refuses implicit port migration - migrate explicitly, or set `JMS_SSH_PORT` before installing.
+
+New grant-on-registration behaviour: after a successful `POST/PUT /api/v1/assets`, every administrator identity receives `connect`, `sftp` and `view` on every SSH account of that asset, recorded as `system:auto-grant` and idempotent (child assets are skipped). A recorded host is therefore reachable immediately with `ssh -p 22222 'admin#asset-<id>'@bastion` and a personal key, with no manual grant step.
+
 The fixed mini checklist stays at 12/12; this batch does not change that count.
 
 2026-10-26 [runtime logs and convenient operations](./RUNTIME-LOGS.en.md) is live in v0.5.0 after one upgrade: this batch **6/6 implemented and accepted**, complete frontend repair 73/73, backend/race/integrations/Docker passed. BuildWorld #11 / 1127 passed 6/6 stages in 83.35 seconds. Real login, Web/native SSH, files, monitoring, legacy logs and business data retention passed; owned QA resources were cleaned. The mini checklist remains 12/12.

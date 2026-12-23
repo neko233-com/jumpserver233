@@ -2,22 +2,24 @@
 
 > [中文](./SSH-LOGIN-KEYS.md) | English
 
-Operators can register their own SSH public keys in the profile page and then sign in to the native port 2222 with a private key, with no platform password. This closes the "operator personal public key" gap that [SSH private key credentials](./SSHKEYS.en.md) deliberately excluded. The two are independent: those keys are held by the platform to reach target assets, these keys belong to the operator and only authenticate to the bastion itself.
+Operators can register their own SSH public keys in the profile page and then sign in to the native port 22222 with a private key, with no platform password. This closes the "operator personal public key" gap that [SSH private key credentials](./SSHKEYS.en.md) deliberately excluded. The two are independent: those keys are held by the platform to reach target assets, these keys belong to the operator and only authenticate to the bastion itself.
 
 ## Client usage
 
 ```sh
 # Land on the host/asset menu
-ssh -i ~/.ssh/id_ed25519 operator@bastion.example.com -p 2222
+ssh -i ~/.ssh/id_ed25519 operator@bastion.example.com -p 22222
 
 # A username carrying an account ID connects straight to that asset
-ssh -i ~/.ssh/id_ed25519 'operator#<account-id>'@bastion.example.com -p 2222
+ssh -i ~/.ssh/id_ed25519 'operator#<account-id>'@bastion.example.com -p 22222
 
 # Multi-organization deployments can append an organization
-ssh -i ~/.ssh/id_ed25519 'operator%<organization-id>'@bastion.example.com -p 2222
+ssh -i ~/.ssh/id_ed25519 'operator%<organization-id>'@bastion.example.com -p 22222
 ```
 
 Only the first authentication step changes. Asset search, grants, reviews, audit, file transfer and monitoring behave exactly as they do after a password sign-in.
+
+The listen port comes from `JMS_SSH_ADDR` (there is no code default). Examples use 22222 throughout: 2222 is the habitual Gitea SSH port, and the two fight over it on a shared host. Registering an asset also grants administrators `connect`/`sftp`/`view` automatically (`system:auto-grant`, idempotent), so a newly recorded host can run commands right away without a manual grant step.
 
 ## Registering and revoking
 
