@@ -2,6 +2,14 @@
 
 > 中文 | [English](./PROGRESS.en.md)
 
+## 2026-12-23 操作者 SSH 公钥登录
+
+[功能与边界](./SSH-LOGIN-KEYS.md)实现 6/6：加密公钥存储、认证策略与会话签发、个人 API（密码/OTP/SSO 二次证明）、2222 原生入口 publickey、个人中心双语界面、双语文档与用例。
+
+已验收：`core/sshkeys`、`core/auth`、`api`、`nativeaccess` 单包测试（含真实 SSH 握手签发与未知公钥拒绝）、`go vet ./...`、`CGO_ENABLED=0 go build ./...`、`pnpm build`（含打包体积检查）、`pnpm lint`（0 error）、Playwright `ssh-keys.spec.ts` 1/1。全量 `go test ./...` 仅 `cmd/jms` Windows DACL 用例在本机既存失败，与本批无关。
+
+剩余：部署到现有实例、在真实客户端上用私钥登录 2222 回归。mini 固定清单仍为 12/12，本批不改变该计数。
+
 2026-10-26 [运行日志与便捷运维](./RUNTIME-LOGS.md) 已随 v0.5.0 单次上线：本批实现及验收 **6/6**；完整前端补验 73/73，后端/race/集成/Docker 通过。BuildWorld #11 / 1127 6/6 阶段、83.35 秒。真实登录、Web/原生 SSH、文件、监控、旧日志与业务数据保留通过，测试残留已清理。原 mini 清单保持 12/12。
 
 2026-10-23 [Web 全面改版](./WEB-REDESIGN.md) 已随 v0.4.0 上线：本批实现与验收 10/10，剩余 0 项。完整 CI 6/6、生产浏览器 72/72；BuildWorld 1078 / #10 只激活一次，登录、真实 Web/原生 SSH、文件往返、监控与原数据保留通过。独立部署仓库为 `poke-game/deploy-jumpserver233`，使用 `Jenkinsfile_mac_single`，升级自动收尾连接。历史验收记录保留如下。

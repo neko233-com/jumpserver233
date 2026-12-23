@@ -24,4 +24,6 @@ Seven-day password rotation schedules password assets only. Key assets expose no
 
 Testify covers encrypted/plain formats, passphrases and algorithm policy, KDF work limits, encryption at rest, ambiguous types, metadata-only edits, per-hop key authentication, metrics/commands/PTY/SFTP, verified atomic backup restore, password restore under key authentication and HA takeover. Playwright obtains a public synthetic fixture key from its CLI, imports it through English/Chinese forms and exercises gateways, monitoring, Web SSH, CLI and backup restore. See [TESTING](./TESTING.en.md).
 
-SSH CAs/certificates, hardware signers, external Vault/KMS and operator personal-public-key login remain open. This feature manages host credentials and does not establish those capabilities. Synthetic fixture keys are local-test identities and must never be installed on real hosts.
+Hardware signers and external Vault/KMS as a host credential source remain open. This feature manages host credentials and does not establish those capabilities. Synthetic fixture keys are local-test identities and must never be installed on real hosts.
+
+Operator **personal public key sign-in** — using your own private key to reach the 2222 entry rather than a target asset — is a separate entry point, documented in [Operator SSH public key sign-in](./SSH-LOGIN-KEYS.en.md).

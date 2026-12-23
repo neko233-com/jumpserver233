@@ -48,6 +48,8 @@ if (!manifest[history]?.isDynamicEntry || initial.has(history)) throw new Error(
 const updates="src/components/UpdateSettings.tsx";
 if(!manifest[updates]?.isDynamicEntry||initial.has(updates))throw new Error("Update settings and bilingual release information must remain lazy");
 // Count every shipped mini chunk. The organization credential vault raises the
-// total allowance by 13,800 bytes; the initial and per-chunk limits stay fixed.
-if (largest > 500_000 || initialBytes > 500_000 || total > 1_675_000) throw new Error("Production JavaScript exceeds the recorded size budget");
+// total allowance by 13,800 bytes; operator SSH public key self-service in the
+// profile page raises it by 15,000 bytes. The initial and per-chunk limits stay
+// fixed.
+if (largest > 500_000 || initialBytes > 500_000 || total > 1_690_000) throw new Error("Production JavaScript exceeds the recorded size budget");
 console.log(JSON.stringify({ initialJavaScriptBytes: initialBytes, initialGzipBytes: initialGzip, totalJavaScriptBytes: total, largestChunkBytes: largest, lazyLogin: true }));

@@ -103,6 +103,12 @@ func (c *apiClient) login(ctx context.Context, username, password, otp string) e
 func (c *apiClient) validate(ctx context.Context) error {
 	return c.json(ctx, "GET", "/api/v1/users/me", nil, &struct{}{})
 }
+
+// adopt binds a session token minted in-process for a public-key sign-in.
+func (c *apiClient) adopt(token, actor string) {
+	c.token = token
+	c.actor = actor
+}
 func (c *apiClient) username() string { return c.actor }
 func (c *apiClient) logout() {
 	if c.token != "" {

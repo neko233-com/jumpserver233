@@ -49,6 +49,7 @@ import (
 	"github.com/neko233-com/jumpserver233/server/internal/core/samllogin"
 	"github.com/neko233-com/jumpserver233/server/internal/core/servicemaintenance"
 	"github.com/neko233-com/jumpserver233/server/internal/core/sessionpolicy"
+	"github.com/neko233-com/jumpserver233/server/internal/core/sshkeys"
 	"github.com/neko233-com/jumpserver233/server/internal/core/smsmfa"
 	"github.com/neko233-com/jumpserver233/server/internal/core/sshcertificates"
 	"github.com/neko233-com/jumpserver233/server/internal/core/tickets"
@@ -128,6 +129,7 @@ type Dependencies struct {
 	CAS                   *caslogin.Service
 	SAML                  *samllogin.Service
 	Passkeys              *passkeys.Service
+	SSHKeys               *sshkeys.Service
 	RADIUS                *radiuslogin.Service
 	SMSMFA                *smsmfa.Service
 	PublicURL             string
@@ -219,6 +221,11 @@ func NewRouter(version string, dependencies ...Dependencies) http.Handler {
 		d := dependencies[0]
 		d.Auth.SetPasskeyAllowed(d.Passkeys.Allowed)
 		registerPasskeyRoutes(mux, d)
+	}
+	if len(dependencies) > 0 && !dependencies[0].Tenant && dependencies[0].SSHKeys != nil && dependencies[0].Auth != nil {
+		d := dependencies[0]
+		d.Auth.SetSSHKeyAllowed(d.SSHKeys.Authorize)
+		registerSSHKeyRoutes(mux, d)
 	}
 	if len(dependencies) > 0 && !dependencies[0].Tenant && dependencies[0].SAML != nil && dependencies[0].Auth != nil {
 		d := dependencies[0]

@@ -144,6 +144,8 @@ SSH key installation, verified rotation, opt-in seven-day scheduling and persist
 
 Targets and gateways support imported SSH private keys with write-only input, vault encryption, public fingerprints and verified history restore. Password rotation remains password-specific. See [SSH private keys](./SSHKEYS.en.md).
 
+Operators can register personal public keys to sign in to the native 2222 entry without a password: probe and signature stay separate, the session is minted in-process, and accounts that require MFA still use password plus code. See [operator SSH public key sign-in](./SSH-LOGIN-KEYS.en.md).
+
 SSH gateway routing supports up to three pinned hops across monitoring, Web SSH, CLI, SFTP, jobs and password rotation. Configuration and encrypted credentials support standalone and PostgreSQL single-active HA; see [SSH gateways](./GATEWAYS.en.md). Enterprise extensions are historical scope; see [current product scope](./PRODUCT-SCOPE.en.md).
 
 Passkey registration, device-verified sign-in, local MFA, revocation, and HA recovery: [Passkey](./PASSKEY.en.md).

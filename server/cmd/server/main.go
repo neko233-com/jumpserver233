@@ -68,6 +68,7 @@ import (
 	"github.com/neko233-com/jumpserver233/server/internal/core/sessionpolicy"
 	"github.com/neko233-com/jumpserver233/server/internal/core/smsmfa"
 	"github.com/neko233-com/jumpserver233/server/internal/core/sshcertificates"
+	"github.com/neko233-com/jumpserver233/server/internal/core/sshkeys"
 	"github.com/neko233-com/jumpserver233/server/internal/core/tickets"
 	"github.com/neko233-com/jumpserver233/server/internal/core/updates"
 	"github.com/neko233-com/jumpserver233/server/internal/desktop"
@@ -453,6 +454,10 @@ func runNode(ctx context.Context, cfg *config.Config, setReady func(bool)) (runE
 	if err != nil {
 		return err
 	}
+	sshKeyService, err := sshkeys.Open(filepath.Join(cfg.DataDir, "ssh-keys.json"), vaultKey, documents)
+	if err != nil {
+		return err
+	}
 	orgStore, err := organizations.Open(filepath.Join(cfg.DataDir, "organizations.json"), documents)
 	if err != nil {
 		return err
@@ -474,6 +479,7 @@ func runNode(ctx context.Context, cfg *config.Config, setReady func(bool)) (runE
 	}
 	root := api.Dependencies{AgentEvents: agentEvents, HostPlugins: pluginService, Desktops: desktopBroker, LoginReviews: loginReviewStore, AccessPolicies: policyStore, TrustedProxies: cfg.TrustedProxies, Assets: assetService, AccessReviews: accessReviewStore, Auth: identityService, Grants: grantStore, CommandFilters: commandFilterStore, Groups: groupStore, Nodes: nodeStore, Sessions: sessionBroker, Files: fileService, SFTPSessions: sftpSessions, Jobs: jobService, Operations: operationService, RBAC: roleStore, OIDC: oidcService, LDAP: ldapService, CAS: casService, SAML: samlService, Passkeys: passkeyService, RADIUS: radiusService, PublicURL: cfg.PublicURL, AdminToken: cfg.AdminToken}
 	root.AccessMu = &sync.RWMutex{}
+	root.SSHKeys = sshKeyService
 	root.RuntimeLogs = runtimeLogs
 	root.IdentitySources, err = identitysources.Open(filepath.Join(cfg.DataDir, "identity-sources.json"), vaultKey, documents, cfg.PublicURL, identityService)
 	if err != nil {
@@ -594,7 +600,7 @@ func runNode(ctx context.Context, cfg *config.Config, setReady func(bool)) (runE
 	var nativeServer *nativeaccess.Server
 	var nativeListener net.Listener
 	if cfg.SSHAddr != "" {
-		nativeServer, err = nativeaccess.New(handler, vaultKey, admission)
+		nativeServer, err = nativeaccess.New(handler, vaultKey, admission, nativeaccess.WithSSHKeys(sshKeySignIn{keys: sshKeyService, auth: identityService}))
 		if err != nil {
 			return err
 		}

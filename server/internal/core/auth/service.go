@@ -143,6 +143,7 @@ type Service struct {
 	privilegedCheck      func(string) bool
 	externalAllowed      map[string]func(string) bool
 	passkeyAllowed       func(string, string) bool
+	sshKeyAllowed        func(string, string) (string, bool)
 	users                map[string]storedUser
 	userEvents           []UserEvent
 	passwordPolicy       PasswordPolicy

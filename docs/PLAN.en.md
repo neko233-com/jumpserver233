@@ -2,6 +2,8 @@
 
 > [中文](./PLAN.md) | English
 
+2026-12-23 [operator SSH public key sign-in](./SSH-LOGIN-KEYS.en.md) is implemented and verified: the probe stays separate from signature verification, tokens are minted only in-process, accounts that require MFA fall back to password plus code, and operators self-manage keys in the profile page. Package tests, `go vet`, a `CGO_ENABLED=0` full build and the frontend build/checks pass; the browser case passes 1/1. The full `go test ./...` shows one pre-existing Windows DACL failure in `cmd/jms` on this machine, unrelated to this batch. Deployment to the live instance and on-device regression are still pending.
+
 2026-10-26 [runtime logs and convenient operations](./RUNTIME-LOGS.en.md) is live in v0.5.0 after one upgrade: this batch **6/6 implemented and accepted**, complete frontend repair 73/73, backend/race/integrations/Docker passed. BuildWorld #11 / 1127 passed 6/6 stages in 83.35 seconds. Real login, Web/native SSH, files, monitoring, legacy logs and business data retention passed; owned QA resources were cleaned. The mini checklist remains 12/12.
 
 2026-10-23 [complete Web redesign](./WEB-REDESIGN.en.md) is live in v0.4.0: implemented and accepted 10/10, zero remaining gates. Full CI passed 6/6 and production browser regression 72/72. BuildWorld 1078 / #10 activated once; login, real Web/native SSH, file round trips, monitoring and original data retention passed. The dedicated `poke-game/deploy-jumpserver233` repository uses `Jenkinsfile_mac_single` and closes connections gracefully during upgrades. Historical acceptance follows.

@@ -20,6 +20,21 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+// KeyAuthenticator decides whether an operator public key may sign in, and mints
+// a session only after the SSH transport has verified the signature. It is an
+// in-process dependency on purpose: a token minted from key material must never
+// be reachable over plain HTTP.
+type KeyAuthenticator interface {
+	Authorize(username, fingerprint string) (keyID string, ok bool)
+	Issue(username, fingerprint string) (token, actor string, err error)
+}
+
+// Option configures optional native access features.
+type Option func(*Server)
+
+// WithSSHKeys enables public-key sign-in against the operator key store.
+func WithSSHKeys(keys KeyAuthenticator) Option { return func(s *Server) { s.keys = keys } }
+
 // Server is part of the application process, with no system sshd dependency.
 // The domain-separated Ed25519 seed follows the backed-up Vault key; no host
 // key is regenerated on upgrade, restart or restore with that same Vault key.
@@ -27,6 +42,7 @@ type Server struct {
 	handler     http.Handler
 	signer      ssh.Signer
 	gate        *workgate.Gate
+	keys        KeyAuthenticator
 	mu          sync.Mutex
 	connections map[net.Conn]struct{}
 	listener    net.Listener
@@ -38,7 +54,7 @@ type Server struct {
 	tempLease   *maintenance.Lock
 }
 
-func New(handler http.Handler, vaultKey []byte, gate *workgate.Gate) (*Server, error) {
+func New(handler http.Handler, vaultKey []byte, gate *workgate.Gate, options ...Option) (*Server, error) {
 	if handler == nil || len(vaultKey) != 32 {
 		return nil, errors.New("native SSH requires an API handler and Vault key")
 	}
@@ -53,7 +69,13 @@ func New(handler http.Handler, vaultKey []byte, gate *workgate.Gate) (*Server, e
 	if e != nil {
 		return nil, e
 	}
-	return &Server{handler: handler, signer: signer, gate: gate, connections: make(map[net.Conn]struct{}), slots: make(chan struct{}, 64), spoolSlots: make(chan struct{}, 2), temp: temp, tempLease: lease}, nil
+	s := &Server{handler: handler, signer: signer, gate: gate, connections: make(map[net.Conn]struct{}), slots: make(chan struct{}, 64), spoolSlots: make(chan struct{}, 2), temp: temp, tempLease: lease}
+	for _, option := range options {
+		if option != nil {
+			option(s)
+		}
+	}
+	return s, nil
 }
 func (s *Server) Fingerprint() string { return ssh.FingerprintSHA256(s.signer.PublicKey()) }
 func (s *Server) Serve(listener net.Listener) error {
@@ -125,6 +147,21 @@ func splitUsername(value string) (string, string, error) {
 	}
 	return user, org, nil
 }
+
+// loginName splits the SSH username into account, optional organization, and the
+// optional fixed target written as user#account.
+func loginName(meta ssh.ConnMetadata) (user, org, selected string, err error) {
+	user, org, err = splitUsername(meta.User())
+	if err != nil {
+		return "", "", "", err
+	}
+	user, selected, _ = strings.Cut(user, "#")
+	if user == "" || len(selected) > 128 || strings.ContainsAny(selected, "/\\%?#\x00") {
+		return "", "", "", os.ErrPermission
+	}
+	return user, org, selected, nil
+}
+
 func (s *Server) serveConnection(raw net.Conn) {
 	_ = raw.SetDeadline(time.Now().Add(30 * time.Second))
 	ctx, cancel := context.WithCancel(context.Background())
@@ -137,15 +174,11 @@ func (s *Server) serveConnection(raw net.Conn) {
 		if s.gate.Closed() {
 			return nil, os.ErrPermission
 		}
-		user, org, e := splitUsername(meta.User())
+		user, org, selected, e := loginName(meta)
 		if e != nil {
 			return nil, e
 		}
 		client.organization = org
-		user, selected, _ := strings.Cut(user, "#")
-		if user == "" || len(selected) > 128 || strings.ContainsAny(selected, "/\\%?#\x00") {
-			return nil, os.ErrPermission
-		}
 		if e = client.login(ctx, user, password, otp); e != nil {
 			return nil, e
 		}
@@ -177,6 +210,31 @@ func (s *Server) serveConnection(raw net.Conn) {
 				return authenticate(meta, answers[0], codes[0])
 			}
 			return permission, e
+		},
+		// The callback only answers "may this key sign in as this account?".
+		// x/crypto calls it once for the presence probe and again after the
+		// client proves possession; the session is minted after NewServerConn
+		// returns, so a probe alone never yields a token.
+		PublicKeyCallback: func(meta ssh.ConnMetadata, key ssh.PublicKey) (*ssh.Permissions, error) {
+			if s.keys == nil || s.gate.Closed() {
+				return nil, os.ErrPermission
+			}
+			user, org, selected, e := loginName(meta)
+			if e != nil {
+				return nil, e
+			}
+			fingerprint := ssh.FingerprintSHA256(key)
+			keyID, ok := s.keys.Authorize(user, fingerprint)
+			if !ok {
+				return nil, os.ErrPermission
+			}
+			return &ssh.Permissions{Extensions: map[string]string{
+				permissionUser:        user,
+				permissionOrg:         org,
+				permissionTarget:      selected,
+				permissionKeyID:       keyID,
+				permissionFingerprint: fingerprint,
+			}}, nil
 		}}
 	config.AddHostKey(s.signer)
 	conn, channels, requests, e := ssh.NewServerConn(raw, config)
@@ -184,6 +242,12 @@ func (s *Server) serveConnection(raw net.Conn) {
 		return
 	}
 	defer conn.Close()
+	// Public-key sign-in is completed here: the transport has verified the
+	// signature by now, so this is the first point where minting a session is
+	// safe.
+	if e = s.adoptKeySession(ctx, client, conn.Permissions); e != nil {
+		return
+	}
 	release, e := s.gate.Acquire("native_ssh_connections")
 	if e != nil {
 		return

@@ -8,6 +8,9 @@ const testDataDir = process.env.JMS_E2E_DATA_DIR;
 const workspaceOnly = process.env.JMS_E2E_WORKSPACE_ONLY === "true";
 const workspaceRepair = process.env.JMS_E2E_WORKSPACE_REPAIR === "true";
 const navigationOnly = process.env.JMS_E2E_NAVIGATION_ONLY === "true" || workspaceOnly;
+// Focused profile for the operator SSH public key case: it needs only the API
+// server and the console, so no Docker-backed fixture has to be running.
+const sshKeysOnly = process.env.JMS_E2E_SSH_KEYS_ONLY === "true";
 const frontend =
   process.env.JMS_E2E_PRODUCTION === "true"
     ? "pnpm exec vite preview --config e2e/preview.vite.config.ts"
@@ -20,7 +23,9 @@ if (!testDataDir)
 const config = defineConfig({
   testDir: "./e2e",
   testMatch:
-    process.env.JMS_E2E_VAULT_ONLY === "true"
+    sshKeysOnly
+      ? "**/ssh-keys.spec.ts"
+      : process.env.JMS_E2E_VAULT_ONLY === "true"
       ? "**/password-vault.spec.ts"
       : workspaceRepair
         ? ["**/console-navigation.spec.ts", "**/web-workspace.spec.ts", "**/host-plugins.spec.ts"]
@@ -361,9 +366,11 @@ const config = defineConfig({
 // Keep only SSH, native-host, authentication and notification fixtures. In
 // particular no cloud, SQL, Kubernetes, RDP or external IdP service is started.
 const miniPorts = new Set(
-  navigationOnly
-    ? ["12223", "8083", "5177", ...(workspaceOnly ? ["12242"] : [])]
-    : [
+  sshKeysOnly
+    ? ["8083", "5177"]
+    : navigationOnly
+      ? ["12223", "8083", "5177", ...(workspaceOnly ? ["12242"] : [])]
+      : [
         "12326",
         "12604",
         "8085",
