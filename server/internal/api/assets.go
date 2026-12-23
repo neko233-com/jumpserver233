@@ -156,6 +156,7 @@ func registerAssetRoutes(mux *http.ServeMux, service *coreassets.Service, adminT
 			writeAssetError(w, err)
 			return
 		}
+		revokeAssetGrants(grants, r.PathValue("assetID"))
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.Handle("POST /api/v1/assets/{assetID}/probe", protect(func(w http.ResponseWriter, r *http.Request) {

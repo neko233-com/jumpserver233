@@ -59,6 +59,23 @@ func grantAssetToAdministrators(grants *coregrants.Store, identities *coreauth.S
 	}
 }
 
+// revokeAssetGrants drops the grants that point at a deleted asset, so the
+// access list never keeps entries for hosts that no longer exist.
+func revokeAssetGrants(grants *coregrants.Store, assetID string) {
+	if grants == nil || assetID == "" {
+		return
+	}
+	for _, grant := range grants.List() {
+		if grant.AssetID != assetID {
+			continue
+		}
+		if err := grants.Delete(grant.ID); err != nil {
+			slog.Warn("revoking grant for a deleted asset failed",
+				"asset", assetID, "grant", grant.ID, "error", err)
+		}
+	}
+}
+
 func grantedWithFullAccess(grants []coregrants.Grant, userID, assetID, account string) bool {
 	for _, grant := range grants {
 		if grant.UserID != userID || grant.AssetID != assetID || grant.Account != account {

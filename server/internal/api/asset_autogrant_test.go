@@ -101,3 +101,23 @@ func TestAutoGrantSkipsChildAssets(t *testing.T) {
 }
 
 func nowUTC() time.Time { return time.Now().UTC() }
+
+func TestRevokeAssetGrantsClearsOnlyThatAsset(t *testing.T) {
+	dataDir := t.TempDir()
+	grantStore, err := coregrants.OpenStore(filepath.Join(dataDir, "grants.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"asset-one", "asset-two"} {
+		if _, err := grantStore.Create(coregrants.Input{
+			UserID: "user-one", AssetID: id, Account: "root", Actions: []string{"connect"},
+		}, "test"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	revokeAssetGrants(grantStore, "asset-one")
+	remaining := grantStore.List()
+	if len(remaining) != 1 || remaining[0].AssetID != "asset-two" {
+		t.Fatalf("remaining grants = %+v, want only asset-two", remaining)
+	}
+}
