@@ -16,7 +16,13 @@
 
 监听端口从 2222 迁到 22222，彻底让开 Gitea 的 SSH 组件：改 `runtime.json` 与 LaunchAgent plist 的 `JMS_SSH_ADDR` 两处（安装器以 `runtime.json` 为准，只改 plist 会在下次升级被覆盖），`bootout`/`bootstrap user/$UID` 后 22222 由 `jms233-server` 监听、2222 空出，回读健康 `v0.8.0` 正常。端口只由 `JMS_SSH_ADDR` 决定，代码无默认值，`scripts/macos_single.py` 仍拒绝自动迁移端口（需显式迁移，或安装前设 `JMS_SSH_PORT`）。
 
-新增「登记即授权」：`POST/PUT /api/v1/assets` 成功后，为每个管理员身份在该资产的每个 SSH 账号上自动补 `connect`/`sftp`/`view` 授权（`system:auto-grant` 写入审计，幂等，子资产跳过）。这样记录一台主机后即可用个人私钥 `ssh -p 22222 'admin#asset-<id>'@bastion` 直接执行命令，不需要再手工建授权。
+新增「登记即授权」：`POST/PUT /api/v1/assets` 成功后，为每个管理员身份在该资产的每个 SSH 账号上自动补 `connect`/`sftp`/`view` 授权（`system:auto-grant` 写入审计，幂等，子资产跳过）。这样记录一台主机后即可用个人私钥 `ssh -p 22222 'admin#asset-<id>'@bastion` 直接执行命令，不需要再手工建授权。删除资产时同步撤销其授权，不留孤儿条目。
+
+### 主机密钥算法修复（v0.8.3）
+
+现象：使用密码凭据的资产长期显示 `host_key_mismatch`，而同机扫描到的 Ed25519 指纹与平台记录完全一致。原因在客户端算法协商：Go 的 SSH 客户端按自己的偏好选中了服务器的 ECDSA 主机密钥，而资产固定的是 Ed25519 指纹，严格比对必然失败；OpenSSH 客户端优先 Ed25519，所以手工 `ssh` 能连、平台连不上。
+
+修复：单跳握手改为按算法集多轮尝试（默认顺序 → 仅 Ed25519 → 仅 ECDSA → 仅 RSA → `ssh-rsa`），只有「密钥交换成功但指纹不符」才换下一轮，最终以首次出现的指纹不符作为对外错误，`host_key_mismatch` 分类与提示保持不变。修复后 ecs（118.145.240.64）由离线转为在线，经跳板执行命令通过。
 
 2026-10-26 [运行日志与便捷运维](./RUNTIME-LOGS.md) 已随 v0.5.0 单次上线：本批实现及验收 **6/6**；完整前端补验 73/73，后端/race/集成/Docker 通过。BuildWorld #11 / 1127 6/6 阶段、83.35 秒。真实登录、Web/原生 SSH、文件、监控、旧日志与业务数据保留通过，测试残留已清理。原 mini 清单保持 12/12。
 

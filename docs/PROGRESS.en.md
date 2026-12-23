@@ -16,7 +16,13 @@ Deployment notes: this LaunchAgent lives in the `user/$UID` domain; `launchctl b
 
 The listener moved from 2222 to 22222 so Gitea's SSH component owns its usual port: both `runtime.json` and the LaunchAgent plist `JMS_SSH_ADDR` were updated (the installer treats `runtime.json` as authoritative, so editing only the plist is undone at the next upgrade), then `bootout`/`bootstrap user/$UID`. Port 22222 is served by `jms233-server`, 2222 is free, and health still answers `v0.8.0`. The port comes only from `JMS_SSH_ADDR` (no code default), and `scripts/macos_single.py` still refuses implicit port migration - migrate explicitly, or set `JMS_SSH_PORT` before installing.
 
-New grant-on-registration behaviour: after a successful `POST/PUT /api/v1/assets`, every administrator identity receives `connect`, `sftp` and `view` on every SSH account of that asset, recorded as `system:auto-grant` and idempotent (child assets are skipped). A recorded host is therefore reachable immediately with `ssh -p 22222 'admin#asset-<id>'@bastion` and a personal key, with no manual grant step.
+New grant-on-registration behaviour: after a successful `POST/PUT /api/v1/assets`, every administrator identity receives `connect`, `sftp` and `view` on every SSH account of that asset, recorded as `system:auto-grant` and idempotent (child assets are skipped). A recorded host is therefore reachable immediately with `ssh -p 22222 'admin#asset-<id>'@bastion` and a personal key, with no manual grant step. Deleting an asset revokes its grants so no orphans remain.
+
+### Host key algorithm fix (v0.8.3)
+
+Symptom: password assets stayed at `host_key_mismatch` even though the Ed25519 fingerprint scanned from the same host matched the recorded one exactly. The cause was algorithm negotiation: the Go SSH client picked the server's ECDSA host key because of its own preference order while the asset pinned the Ed25519 fingerprint, so a strict comparison could never succeed. OpenSSH clients prefer Ed25519, which is why manual `ssh` worked and the platform did not.
+
+Fix: a single hop now retries over ordered algorithm passes (client default, Ed25519 only, ECDSA only, RSA-SHA2 only, `ssh-rsa`), moving to the next pass only when key exchange succeeded but the pinned key did not match, and reporting the first mismatch so `host_key_mismatch` classification is unchanged. The ecs host (118.145.240.64) moved from offline to online and now runs commands through the bastion.
 
 The fixed mini checklist stays at 12/12; this batch does not change that count.
 
