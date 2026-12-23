@@ -101,7 +101,7 @@ func Probe(ctx context.Context, target Target, credentials Credentials, timeout 
 func dial(ctx context.Context, target Target, credentials Credentials, timeout time.Duration) (*xssh.Client, time.Duration, error) {
 	return dialRoute(ctx, target, credentials, timeout)
 }
-func clientConfig(target Target, credentials Credentials) (*xssh.ClientConfig, error) {
+func clientConfig(target Target, credentials Credentials, hostKeyAlgorithms ...string) (*xssh.ClientConfig, error) {
 	if strings.TrimSpace(target.Host) == "" || strings.TrimSpace(target.Username) == "" {
 		return nil, fmt.Errorf("SSH host and username are required")
 	}
@@ -144,14 +144,33 @@ func clientConfig(target Target, credentials Credentials) (*xssh.ClientConfig, e
 		return nil, fmt.Errorf("SSH password or private key is required")
 	}
 
-	return &xssh.ClientConfig{User: target.Username, Auth: methods, HostKeyCallback: pinnedHostKey(target.HostKeyFingerprint)}, nil
+	config := &xssh.ClientConfig{User: target.Username, Auth: methods, HostKeyCallback: pinnedHostKey(target.HostKeyFingerprint)}
+	if len(hostKeyAlgorithms) > 0 {
+		config.HostKeyAlgorithms = append([]string{}, hostKeyAlgorithms...)
+	}
+	return config, nil
+}
+
+// hostKeyMismatchError marks a handshake that completed key exchange but presented a
+// host key other than the pinned fingerprint. Servers publish several key types,
+// and a fingerprint is pinned for only one of them, so this is the one error the
+// caller retries with a narrower algorithm instead of failing the host outright.
+type hostKeyMismatchError struct {
+	hostname string
+	expected string
+	actual   string
+}
+
+func (e *hostKeyMismatchError) Error() string {
+	return "SSH host-key fingerprint mismatch for " + e.hostname +
+		" (pinned " + e.expected + ", offered " + e.actual + ")"
 }
 
 func pinnedHostKey(expected string) xssh.HostKeyCallback {
 	return func(hostname string, _ net.Addr, key xssh.PublicKey) error {
 		actual := xssh.FingerprintSHA256(key)
 		if actual != expected {
-			return fmt.Errorf("SSH host-key fingerprint mismatch for %s", hostname)
+			return &hostKeyMismatchError{hostname: hostname, expected: expected, actual: actual}
 		}
 		return nil
 	}

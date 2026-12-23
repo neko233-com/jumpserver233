@@ -129,26 +129,9 @@ func dialRoute(ctx context.Context, target Target, credentials Credentials, time
 		if len(hop.Target.Gateways) > 0 {
 			return fail(errors.New("nested SSH gateway route"))
 		}
-		config, e := clientConfig(hop.Target, hop.Credentials)
+		conn, channels, requests, e := handshakeHop(ctx, parent, hop, timeout, resources)
 		if e != nil {
 			return fail(e)
-		}
-		address := net.JoinHostPort(hop.Target.Host, strconv.Itoa(hop.Target.Port))
-		var raw net.Conn
-		if parent == nil {
-			raw, e = (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", address)
-		} else {
-			raw, e = parent.DialContext(ctx, "tcp", address)
-		}
-		if e != nil {
-			return fail(fmt.Errorf("connect to SSH host: %w", e))
-		}
-		if !resources.addRaw(raw) {
-			return fail(ctx.Err())
-		}
-		conn, channels, requests, e := xssh.NewClientConn(raw, address, config)
-		if e != nil {
-			return fail(fmt.Errorf("SSH handshake failed: %w", e))
 		}
 		if !resources.addSSH(conn) {
 			return fail(ctx.Err())
@@ -165,4 +148,68 @@ func dialRoute(ctx context.Context, target Target, credentials Credentials, time
 		return xssh.NewClient(&routeConn{Conn: conn, resources: resources}, channels, requests), time.Since(started), nil
 	}
 	return nil, 0, errors.New("empty SSH route")
+}
+
+// hostKeyAlgorithmPasses returns the client algorithm preference lists to try, in
+// order. The first pass keeps the client default; later passes pin one key type at
+// a time so a fingerprint recorded from any published host key still matches.
+func hostKeyAlgorithmPasses() [][]string {
+	return [][]string{
+		nil,
+		{"ssh-ed25519"},
+		{"ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521"},
+		{"rsa-sha2-512", "rsa-sha2-256"},
+		{"ssh-rsa"},
+	}
+}
+
+// handshakeHop completes one pinned hop, retrying with a narrower host-key
+// algorithm when the server offers a key type other than the pinned one.
+func handshakeHop(ctx context.Context, parent *xssh.Client, hop Hop, timeout time.Duration, resources *routeResources) (xssh.Conn, <-chan xssh.NewChannel, <-chan *xssh.Request, error) {
+	address := net.JoinHostPort(hop.Target.Host, strconv.Itoa(hop.Target.Port))
+	var last error
+	var firstMismatch *hostKeyMismatchError
+	for _, algorithms := range hostKeyAlgorithmPasses() {
+		config, e := clientConfig(hop.Target, hop.Credentials, algorithms...)
+		if e != nil {
+			return nil, nil, nil, e
+		}
+		var raw net.Conn
+		if parent == nil {
+			raw, e = (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", address)
+		} else {
+			raw, e = parent.DialContext(ctx, "tcp", address)
+		}
+		if e != nil {
+			return nil, nil, nil, fmt.Errorf("connect to SSH host: %w", e)
+		}
+		if !resources.addRaw(raw) {
+			return nil, nil, nil, ctx.Err()
+		}
+		conn, channels, requests, e := xssh.NewClientConn(raw, address, config)
+		if e == nil {
+			return conn, channels, requests, nil
+		}
+		last = e
+		var mismatch *hostKeyMismatchError
+		if errors.As(e, &mismatch) {
+			if firstMismatch == nil {
+				firstMismatch = mismatch
+			}
+			continue
+		}
+		if firstMismatch != nil {
+			// The host answered with a pinned-key mismatch on an earlier pass, so
+			// this pass most likely only lacked a shared algorithm. Keep going and
+			// report the mismatch at the end.
+			continue
+		}
+		return nil, nil, nil, fmt.Errorf("SSH handshake failed: %w", e)
+	}
+	if firstMismatch != nil {
+		// Report the pinned-key mismatch rather than a later "no common algorithm"
+		// error: the fingerprint is what callers classify and surface.
+		return nil, nil, nil, fmt.Errorf("SSH handshake failed: %w", firstMismatch)
+	}
+	return nil, nil, nil, fmt.Errorf("SSH handshake failed: %w", last)
 }
