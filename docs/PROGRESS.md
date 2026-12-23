@@ -8,7 +8,9 @@
 
 已验收：`core/sshkeys`、`core/auth`、`api`、`nativeaccess` 单包测试（含真实 SSH 握手签发与未知公钥拒绝）、`go vet ./...`、`CGO_ENABLED=0 go build ./...`、`pnpm build`（含打包体积检查）、`pnpm lint`（0 error）、Playwright `ssh-keys.spec.ts` 1/1。全量 `go test ./...` 仅 `cmd/jms` Windows DACL 用例在本机既存失败，与本批无关。
 
-剩余：部署到现有实例、在真实客户端上用私钥登录 2222 回归。mini 固定清单仍为 12/12，本批不改变该计数。
+已部署：交叉编译 `darwin/arm64` 制品，在 Mac 上先用独立端口与临时数据目录完成离线验证（公钥认证通过、纯密码仍需密码），再切 `current` 并重启 LaunchAgent 到 v0.8.0；回读健康 `v0.8.0`、2222 与 18180 均由新进程监听，Windows 客户端用本人私钥登录 2222 认证通过。
+
+部署注意：该 LaunchAgent 属于 `user/$UID` 域，`launchctl bootstrap gui/$UID` 会返回 5/EIO；应 `bootout`/`bootstrap user/$UID`。另注意 2222 与 Gitea 的 SSH 组件争用同一端口，跳板机启动慢时会被对方抢占。
 
 2026-10-26 [运行日志与便捷运维](./RUNTIME-LOGS.md) 已随 v0.5.0 单次上线：本批实现及验收 **6/6**；完整前端补验 73/73，后端/race/集成/Docker 通过。BuildWorld #11 / 1127 6/6 阶段、83.35 秒。真实登录、Web/原生 SSH、文件、监控、旧日志与业务数据保留通过，测试残留已清理。原 mini 清单保持 12/12。
 

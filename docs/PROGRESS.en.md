@@ -8,7 +8,11 @@
 
 Accepted: package tests for `core/sshkeys`, `core/auth`, `api` and `nativeaccess` (including a real SSH handshake that issues a token and unknown-key rejection), `go vet ./...`, `CGO_ENABLED=0 go build ./...`, `pnpm build` with the bundle-size check, `pnpm lint` (0 errors) and Playwright `ssh-keys.spec.ts` 1/1. The full `go test ./...` shows one pre-existing Windows DACL failure in `cmd/jms` on this machine, unrelated to this batch.
 
-Remaining: deploy to the live instance and regress a real client signing in to 2222 with a private key. The fixed mini checklist stays at 12/12; this batch does not change that count.
+Deployed: cross-compiled the `darwin/arm64` artifact, verified it on the Mac on private ports with a throwaway data directory (public key accepted, password-only still refused), then flipped `current` and restarted the LaunchAgent to v0.8.0. Read-back shows health at `v0.8.0`, ports 2222 and 18180 owned by the new process, and a Windows client authenticating to 2222 with its own private key.
+
+Deployment notes: this LaunchAgent lives in the `user/$UID` domain; `launchctl bootstrap gui/$UID` returns 5/EIO, so `bootout` and `bootstrap` must target `user/$UID`. Port 2222 is also contested by the Gitea SSH component, which can win it when the bastion starts slowly.
+
+The fixed mini checklist stays at 12/12; this batch does not change that count.
 
 2026-10-26 [runtime logs and convenient operations](./RUNTIME-LOGS.en.md) is live in v0.5.0 after one upgrade: this batch **6/6 implemented and accepted**, complete frontend repair 73/73, backend/race/integrations/Docker passed. BuildWorld #11 / 1127 passed 6/6 stages in 83.35 seconds. Real login, Web/native SSH, files, monitoring, legacy logs and business data retention passed; owned QA resources were cleaned. The mini checklist remains 12/12.
 
