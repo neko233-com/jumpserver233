@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.0](https://github.com/neko233-com/jumpserver233/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* **assets:** grant administrators on asset registration; move docs to port 22222 ([3a47e2d](https://github.com/neko233-com/jumpserver233/commit/3a47e2d6d0caf7ae0598ade99ebc6ac3f95ad4f9))
+* **ssh:** operator public key sign-in for the native entry ([e33fefd](https://github.com/neko233-com/jumpserver233/commit/e33fefd5c73a4bd90545de5b56b4d15dd0a09411))
+
+
+### Bug Fixes
+
+* **assets:** drop asset grants when the asset is deleted ([3e2536c](https://github.com/neko233-com/jumpserver233/commit/3e2536cf60d68f86ec1b16e18d1f0a2773936c9e))
+* **ssh:** match pinned host keys across every published key type ([02e0b97](https://github.com/neko233-com/jumpserver233/commit/02e0b97e7a4da7f4074cd19d486df3fbcb7a91ed))
+
 ## [0.7.0](https://github.com/neko233-com/jumpserver233/compare/v0.6.0...v0.7.0) (2026-10-31)
 
 
